@@ -19,3 +19,16 @@ local.properties
 captures/
 .externalNativeBuild/
 .cxx/
+
+# ==========================================
+# 8. Large Files
+# ==========================================
+# 특정 대용량 ZIP 파일만 제외
+0826_mjy_test.zip
+new_eda_data.zip
+
+# ==========================================
+# 9. Research Data (원본 연구 데이터)
+# ==========================================
+new_eda_data/
+0826_mjy_test/

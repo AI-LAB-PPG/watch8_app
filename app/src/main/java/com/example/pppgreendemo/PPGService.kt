@@ -21,6 +21,7 @@ class PPGService : Service() {
     private var greenTracker: HealthTracker? = null
     private var irTracker: HealthTracker? = null
     private var redTracker: HealthTracker? = null
+    private var edaTracker: HealthTracker? = null
     private var ppgContinuousTracker: HealthTracker? = null
 
     private lateinit var fileStreamer: FileStreamer
@@ -102,6 +103,7 @@ class PPGService : Service() {
             fileStreamer.addFile("ppg_green", "${base}_ppg_green.csv", "timestamp,value\n")
             fileStreamer.addFile("ppg_ir",   "${base}_ppg_ir.csv",   "timestamp,value\n")
             fileStreamer.addFile("ppg_red",  "${base}_ppg_red.csv",  "timestamp,value\n")
+            fileStreamer.addFile("eda",      "${base}_eda.csv",      "timestamp,skin_conductance_uS,status\n")
             filesReady = true
         } catch (e: IOException) {
             filesReady = false
@@ -128,6 +130,11 @@ class PPGService : Service() {
                 )
                 ppgContinuousTracker?.setEventListener(ppgContinuousListener)
                 Log.i(TAG, "PPG_CONTINUOUS registered (GREEN/IR/RED @25Hz)")
+
+                if (cap?.supportHealthTrackerTypes?.contains(HealthTrackerType.EDA_CONTINUOUS) == true) {
+                    edaTracker = healthTrackingService?.getHealthTracker(HealthTrackerType.EDA_CONTINUOUS)
+                    edaTracker?.setEventListener(edaListener)
+                }
             }
             override fun onConnectionEnded() { Log.d(TAG, "ℹ️ HealthTrackingService connection ended") }
             override fun onConnectionFailed(e: HealthTrackerException?) { Log.e(TAG, "❌ Connection failed: ${e?.message}") }
@@ -194,6 +201,25 @@ class PPGService : Service() {
         override fun onError(error: HealthTracker.TrackerError?) { Log.e(TAG, "PPG Continuous Error: $error") }
     }
 
+    // -------------------- EDA (1 Hz) --------------------
+    private val edaListener = object : HealthTracker.TrackerEventListener {
+        override fun onDataReceived(list: List<DataPoint>) {
+            if (!filesReady || list.isEmpty() || isStopping) return
+            val sb = StringBuilder()
+            for (dp in list) {
+                val gAny = getAny(dp, ValueKey.EdaSet.SKIN_CONDUCTANCE)
+                val sAny = getAny(dp, ValueKey.EdaSet.STATUS)
+                val gsr = (gAny as? Number)?.toFloat() ?: continue
+                val status = (sAny as? Number)?.toInt() ?: -999
+                val tsStr = toLocalString(dp.timestamp)
+                sb.append("$tsStr,$gsr,$status\n")
+            }
+            if (sb.isNotEmpty()) fileStreamer.addRecord("eda", sb.toString())
+        }
+        override fun onFlushCompleted() {}
+        override fun onError(error: HealthTracker.TrackerError?) { Log.e(TAG, "EDA Tracker Error: $error") }
+    }
+
     private fun sendUpdateBroadcast() {
         val intent = Intent("PPG_UPDATE").apply {
             putExtra("chunk_count", chunkCount)
@@ -233,6 +259,7 @@ class PPGService : Service() {
             try { greenTracker?.unsetEventListener() } catch (_: Throwable) {}
             try { irTracker?.unsetEventListener() } catch (_: Throwable) {}
             try { redTracker?.unsetEventListener() } catch (_: Throwable) {}
+            try { edaTracker?.unsetEventListener() } catch (_: Throwable) {}
             try { healthTrackingService?.disconnectService() } catch (_: Throwable) {}
 
             if (this::fileStreamer.isInitialized) {

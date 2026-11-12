@@ -22,7 +22,7 @@ class MainActivity : Activity() {
 
     // 선택 목록
     private val numberOptions = (1..20).map { it.toString() }.toTypedArray()
-    private val nameOptions = arrayOf("지민", "정윤", "하정", "승연", "긍요", "지연","주연","해름","윤지","희랑","재현")
+    private val nameOptions = arrayOf("이승연", "이수진", "이수현", "백현아", "박정은", "황유빈", "한지원", "송영달", "윤지하", "고영은", "김은정", "추효영", "이주은", "지민", "정윤", "승연", "긍요", "지연", "주연", "해름", "윤지", "재현", "혜정", "수연")
 
     private var selectedNumber: String? = null
     private var selectedName: String? = null
